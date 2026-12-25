@@ -9,7 +9,7 @@ The `eu.andrer757.quality-verifier` Gradle plugin is a standalone static code an
 | Tool | Purpose | Configuration & Rules |
 |---|---|---|
 | **Clean Architecture Verifier** | Built-in Gradle task (`verifyArchitecture`) enforcing module boundaries | Validates that `:core:model` is innermost, features never depend on other features or storage directly, and `:sdk-*` modules never depend on `:sample`. |
-| **Android Lint** | Official Android Gradle Plugin linting | Configured via typed AGP 8.8 `CommonExtension.lint` API. Critical security issues (`ExportedReceiver`, `HardcodedDebugMode`, `SetJavaScriptEnabled`, `GrantAllUris`, `NewApi`) trigger errors. |
+| **Android Lint** | Official Android Gradle Plugin linting | Configured via typed AGP 9.5 `CommonExtension.lint` API. Critical security issues (`ExportedReceiver`, `HardcodedDebugMode`, `SetJavaScriptEnabled`, `GrantAllUris`, `NewApi`) trigger errors. |
 | **Detekt** | Kotlin static code analysis and code smell detection | Bundles `io.nlopez.compose.rules` to enforce Jetpack Compose best practices (e.g., parameter ordering, modifier naming, Composable naming). |
 | **Spotless / Ktlint** | Code formatting and style enforcement | Enforces standard Kotlin formatting via Ktlint 1.5.0 with custom overrides for Composable function naming. |
 | **Kover** | JetBrains Kotlin code coverage | Generates code coverage reports for unit tests and enforces coverage minimums when configured. |

@@ -21,7 +21,7 @@ description: >
 The project follows Google's **Now in Android** multi-module architecture:
 
 ```
-:app                          → Android application entry point, KickoffApplication, MainActivity, NavHost
+:app                          → Android application entry point, KickoffApplication, MainActivity, NavDisplay (Navigation 3)
 build-logic/                  → Gradle convention plugins (kickoff.android.*) and embedded quality-verifier
 core/
 ├── model/                    → Pure domain models and entity definitions (@Serializable, zero Android imports)
@@ -46,12 +46,12 @@ feature/
 
 | Dimension | Canonical Choice |
 |-----------|-----------------|
-| Language | Kotlin 2.0+ only — no new Java |
+| Language | Kotlin 2.4+ only — no new Java |
 | UI framework | Jetpack Compose + Material 3 |
 | Architecture | MVVM / MVI + Clean Architecture |
 | Concurrency | Kotlin Coroutines + Flow (`StateFlow`, `SharedFlow`) |
 | DI | Hilt/Dagger (`@Inject`, `@HiltViewModel`, `@Binds`) in App projects; manual DI in `:sdk-core` |
-| Build system | Gradle 8.12 multi-module with convention plugins and `gradle/libs.versions.toml` |
+| Build system | Gradle 9.9.1 multi-module with convention plugins and `gradle/libs.versions.toml` |
 | JVM Toolchain | JDK 21 (`gradle/gradle-daemon-jvm.properties`) |
 | Testing | JUnit 5 (`useJUnitPlatform()`) + Turbine + `kotlinx-coroutines-test` + Fakes |
 
@@ -92,7 +92,7 @@ Adding or removing modules or altering public `.api` baselines is a **structural
 - Must never depend on another `:feature:*` module or directly on `:core:database` / `:core:network` / `:core:datastore`.
 
 ### `:app`
-- Top-level application module that wires all `:feature:*` routes into `MainActivity`'s `NavHost`.
+- Top-level application module that wires all `:feature:*` routes into `MainActivity`'s `NavDisplay` (`entryProvider`).
 
 ---
 

@@ -236,7 +236,7 @@ class AddFeatureCommand : CliktCommand(name = "feature") {
             }
         }
 
-        // 6. Wire route into MainActivity.kt NavHost
+        // 6. Wire route into MainActivity.kt NavDisplay
         val mainActivityFile = File(root, "app/src/main/kotlin/$packagePath/MainActivity.kt")
         if (mainActivityFile.exists()) {
             var activityText = mainActivityFile.readText()

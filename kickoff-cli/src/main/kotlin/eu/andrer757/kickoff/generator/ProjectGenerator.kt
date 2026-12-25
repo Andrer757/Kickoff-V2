@@ -17,6 +17,8 @@ class ProjectGenerator {
         "copilot", "claude", "cursor", "codex", "generic", "antigravity", "all", "none"
     )
 
+    private val validAiKits = setOf("lean", "full")
+
     fun validate(config: ProjectConfig): String? {
         if (config.projectName.isBlank()) {
             return "Project name cannot be blank."
@@ -53,6 +55,10 @@ class ProjectGenerator {
         }
         if ("none" in normalizedAi && normalizedAi.size > 1) {
             return "AI environment 'none' cannot be combined with other environments (${normalizedAi.sorted().joinToString(", ")})."
+        }
+
+        if (config.aiKit.lowercase() !in validAiKits) {
+            return "Invalid AI kit '${config.aiKit}'. Allowed values are: ${validAiKits.sorted().joinToString(", ")}."
         }
 
         return null
@@ -167,7 +173,14 @@ class ProjectGenerator {
                 if (it.exists()) it else File(templateDir.parentFile, "now-in-android/.agents")
             }
             if (canonicalAgents.exists()) {
-                AiKitSynthesizer().synthesize(canonicalAgents, targetDir, selectedAi, config.engram)
+                AiKitSynthesizer().synthesize(
+                    canonicalAgentsDir = canonicalAgents,
+                    targetDir = targetDir,
+                    selectedAi = selectedAi,
+                    engram = config.engram,
+                    aiKit = config.aiKit.lowercase(),
+                    projectType = config.projectType,
+                )
             }
 
             // Embed quality-verifier in composite build (build-logic/quality-verifier) for zero mavenLocal reliance
@@ -200,6 +213,7 @@ class ProjectGenerator {
                 projectType = config.projectType,
                 modules = modules.sorted(),
                 aiEnvironments = selectedAi.sorted(),
+                aiKit = config.aiKit.lowercase(),
                 entryPoints = entryPoints
             )
         } catch (e: Exception) {

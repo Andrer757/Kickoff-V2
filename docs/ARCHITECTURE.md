@@ -129,7 +129,7 @@ The Kickoff generator operates deterministically:
 
 Kickoff provides four specialized Day-2 commands and a Model Context Protocol server:
 
-- **`kickoff add feature --name <name>`**: Scaffolds `:feature:<name>`, creates Navigation route, Screen, ViewModel, and unit test, and auto-wires `settings.gradle.kts`, `app/build.gradle.kts`, and `MainActivity.kt`'s `NavHost`.
+- **`kickoff add feature --name <name>`**: Scaffolds `:feature:<name>`, creates Navigation route, Screen, ViewModel, and unit test, and auto-wires `settings.gradle.kts`, `app/build.gradle.kts`, and `MainActivity.kt`'s `NavDisplay` (`entryProvider`).
 - **`kickoff add module --name <name> [--type <core|library|compose|sdk>]`**: Scaffolds `:core:<name>` or `:sdk-<name>` with convention plugins, consumer rules, starter class, unit test, and `settings.gradle.kts` entry.
 - **`kickoff add entity --name <EntityName> [--fields <name:Type>]`**: Scaffolds domain model in `:core:model`, Room entity & DAO in `:core:database`, and repository in `:core:data`.
 - **`kickoff arch-check`**: Fast (<100ms) static parser checking Clean Architecture and SDK boundary rules across all module `build.gradle.kts` files without needing a Gradle daemon.

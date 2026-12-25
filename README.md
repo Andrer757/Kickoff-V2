@@ -120,6 +120,8 @@ Commands:
   new          Scaffold a new Android App or SDK project
   add          Add new features, modules, or database entities to an existing project
   arch-check   Sub-100ms static Clean Architecture & SDK boundary verification
+  inspect      Emit a compact JSON map of modules, entities, routes, and catalog keys
+  verify       Run arch-check and Gradle verification with compact structured diagnostics
   doctor       Diagnose developer environment, JDK, Android SDK, and AI tools
   mcp          Run Kickoff as a Model Context Protocol (MCP) stdio server
 ```
@@ -134,14 +136,15 @@ Options:
   -t, --template=<text>  Path to custom template
   --min-sdk=<int>        Minimum SDK API level (Default: 26)
   --target-sdk=<int>     Target SDK API level (Default: 37)
-  --ai=<text>            Target AI environment: copilot, claude, cursor, codex, generic, antigravity, all, none (Default: all)
+  --ai=<text>            Target AI environment: copilot, claude, cursor, codex, generic, antigravity, all, none (Default: generic)
+  --ai-kit=<lean|full>   AI kit profile: lean (compact AGENTS.md + core skills incl. store-release-build for apps + 2 agents) or full (16 agents, all skills, governance) (Default: lean)
   --git / --no-git       Initialize git repository with initial commit (Default: true)
   --engram               Opt in to Engram MCP memory configs (Default: false)
   --json                 Output result as structured machine-readable JSON
 ```
 
 ### 2. `kickoff add feature`
-Auto-generates a new feature module and wires it into `settings.gradle.kts`, `app/build.gradle.kts`, and `MainActivity.kt`'s `NavHost`:
+Auto-generates a new feature module and wires it into `settings.gradle.kts`, `app/build.gradle.kts`, and `MainActivity.kt`'s `NavDisplay` (`entryProvider`):
 ```bash
 kickoff add feature --name settings
 ```
@@ -165,13 +168,25 @@ Validates Clean Architecture module boundaries without needing a Gradle daemon:
 kickoff arch-check
 ```
 
-### 6. `kickoff doctor`
+### 6. `kickoff inspect`
+Outputs a compact project map (modules, internal deps, Room DB version, entities, Nav 3 routes, and version catalog library keys) designed for minimal AI context usage:
+```bash
+kickoff inspect --json
+```
+
+### 7. `kickoff verify`
+Runs `arch-check` and targeted Gradle checks (`--mode quick|full|arch`), returning compact structured diagnostics instead of raw logs:
+```bash
+kickoff verify --mode quick --module :feature:home --json
+```
+
+### 8. `kickoff doctor`
 Diagnoses JDK, Android SDK, Gradle wrapper, and AI tools:
 ```bash
 kickoff doctor [--json]
 ```
 
-### 7. `kickoff mcp`
+### 9. `kickoff mcp`
 Launches the built-in stdio Model Context Protocol (MCP) server exposing tools directly to Claude Code, Cursor, Antigravity, and Windsurf:
 ```bash
 kickoff mcp

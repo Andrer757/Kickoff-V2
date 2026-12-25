@@ -52,7 +52,7 @@ class AiKitSynthesizerTest {
                 .map { it.nameWithoutExtension }
             assertTrue(agentNames.isNotEmpty())
 
-            AiKitSynthesizer().synthesize(canonicalDir, targetDir, setOf("all"))
+            AiKitSynthesizer().synthesize(canonicalDir, targetDir, setOf("all"), aiKit = "full")
 
             val outputs = agentNames.flatMap { name ->
                 listOf(
@@ -184,7 +184,7 @@ class AiKitSynthesizerTest {
             val agentsMd = File(target, "AGENTS.md")
             agentsMd.writeText("# User Notes\n\nKeep me.\n")
 
-            AiKitSynthesizer().synthesize(canonical, target, setOf("claude", "copilot", "codex"))
+            AiKitSynthesizer().synthesize(canonical, target, setOf("claude", "copilot", "codex"), aiKit = "full")
 
             val claudeLead = File(target, ".claude/agents/LeadAgent.md").readText()
             assertTrue(claudeLead.contains("model: opus"))
@@ -200,6 +200,109 @@ class AiKitSynthesizerTest {
             assertTrue(File(target, ".agents/skills/sample-skill/SKILL.md").exists())
         } finally {
             root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `lean kit generates compact AGENTS md, 6 app skills incl store-release-build, 2 agents, and excludes governance`() {
+        val targetDir = createTempDirectory("kickoff-aikit-lean").toFile()
+        try {
+            AiKitSynthesizer().synthesize(
+                canonicalAgentsDir = getCanonicalAgentsDir(),
+                targetDir = targetDir,
+                selectedAi = setOf("generic"),
+                aiKit = "lean",
+                projectType = "app",
+            )
+
+            val agents = File(targetDir, ".agents/agents").listFiles { f -> f.extension == "md" }!!
+                .map { it.nameWithoutExtension }.toSet()
+            assertEquals(setOf("AndroidProgrammer", "AndroidTestReviewer"), agents)
+
+            val skills = File(targetDir, ".agents/skills").listFiles { f -> f.isDirectory }!!
+                .map { it.name }.toSet()
+            assertEquals(
+                setOf(
+                    "android-arch-conventions-skill",
+                    "android-arch-layers-skill",
+                    "android-arch-build-skill",
+                    "android-compose-ui-skill",
+                    "android-testing-strategies-skill",
+                    "store-release-build",
+                ),
+                skills
+            )
+
+            val releaseSkill = File(targetDir, ".agents/skills/store-release-build/SKILL.md").readText()
+            assertTrue(releaseSkill.contains("ANDROID_KEYSTORE_PASSWORD"))
+            assertFalse(releaseSkill.contains("/home/"), "store-release-build must not contain hardcoded workstation paths")
+
+            assertFalse(File(targetDir, ".github/governance").exists())
+            assertFalse(File(targetDir, ".github/backlog").exists())
+            assertFalse(File(targetDir, ".github/policies").exists())
+
+            val agentsMd = File(targetDir, "AGENTS.md")
+            assertTrue(agentsMd.exists(), "Lean kit should generate root AGENTS.md")
+            val text = agentsMd.readText()
+            assertTrue(text.contains("<!-- KICKOFF:BEGIN -->"))
+            assertTrue(text.contains("kickoff inspect --json"))
+            assertTrue(text.contains("kickoff verify"))
+            assertTrue(text.contains("NavDisplay"))
+            assertTrue(text.contains("store-release-build"))
+            assertTrue(text.lines().size <= 60, "Lean AGENTS.md should stay compact, got ${text.lines().size} lines")
+        } finally {
+            targetDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `lean kit for sdk excludes store-release-build`() {
+        val targetDir = createTempDirectory("kickoff-aikit-lean-sdk").toFile()
+        try {
+            AiKitSynthesizer().synthesize(
+                canonicalAgentsDir = getCanonicalAgentsDir(),
+                targetDir = targetDir,
+                selectedAi = setOf("generic"),
+                aiKit = "lean",
+                projectType = "sdk",
+            )
+
+            val skills = File(targetDir, ".agents/skills").listFiles { f -> f.isDirectory }!!
+                .map { it.name }.toSet()
+            assertEquals(
+                setOf(
+                    "android-arch-conventions-skill",
+                    "android-arch-layers-skill",
+                    "android-arch-build-skill",
+                    "android-compose-ui-skill",
+                    "android-testing-strategies-skill",
+                ),
+                skills
+            )
+            assertFalse("store-release-build" in skills)
+        } finally {
+            targetDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `full kit preserves all 16 agents and governance directories`() {
+        val targetDir = createTempDirectory("kickoff-aikit-full").toFile()
+        try {
+            AiKitSynthesizer().synthesize(
+                canonicalAgentsDir = getCanonicalAgentsDir(),
+                targetDir = targetDir,
+                selectedAi = setOf("generic"),
+                aiKit = "full",
+            )
+
+            val agents = File(targetDir, ".agents/agents").listFiles { f -> f.extension == "md" }!!
+            assertEquals(16, agents.size)
+            assertTrue(File(targetDir, ".github/governance").exists())
+            assertTrue(File(targetDir, ".github/backlog").exists())
+            assertTrue(File(targetDir, ".github/policies").exists())
+        } finally {
+            targetDir.deleteRecursively()
         }
     }
 }

@@ -57,6 +57,8 @@ class ProjectGeneratorTest {
             val mainActivityContent = mainActivity.readText()
             assertTrue(mainActivityContent.contains("package com.test.demo"))
             assertTrue(mainActivityContent.contains("import com.test.demo.core.designsystem.AppTheme"))
+            assertTrue(mainActivityContent.contains("rememberSaveableStateHolderNavEntryDecorator()"))
+            assertTrue(mainActivityContent.contains("rememberViewModelStoreNavEntryDecorator()"))
 
             // Check minSdk & targetSdk substituted in convention plugin
             val appConvention = File(tempDir, "build-logic/convention/src/main/kotlin/AndroidApplicationConventionPlugin.kt")
@@ -386,6 +388,42 @@ class ProjectGeneratorTest {
 
             // Verify git repo was initialized
             assertTrue(File(tempDir, ".git").exists())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `generator defaults to lean generic ai kit and rejects invalid aiKit`() {
+        val tempDir = createTempDirectory("kickoff-test-lean-default").toFile()
+        try {
+            val defaultConfig = ProjectConfig(
+                projectName = "Lean Default App",
+                packageName = "com.test.leandefault",
+                outputDir = tempDir.absolutePath,
+                templateDir = getTemplateDir().absolutePath,
+                gitInit = false,
+            )
+            assertEquals(setOf("generic"), defaultConfig.aiEnvironments)
+            assertEquals("lean", defaultConfig.aiKit)
+
+            val result = ProjectGenerator().generate(defaultConfig)
+            assertEquals("success", result.status)
+            assertEquals("lean", result.aiKit)
+            assertEquals(listOf("generic"), result.aiEnvironments)
+
+            assertTrue(File(tempDir, "AGENTS.md").exists())
+            assertTrue(File(tempDir, ".agents/agents").exists())
+            assertFalse(File(tempDir, ".claude").exists())
+            assertFalse(File(tempDir, ".github/agents").exists())
+            assertFalse(File(tempDir, ".github/governance").exists())
+            assertFalse(File(tempDir, ".cursor").exists())
+
+            val badKit = ProjectGenerator().generate(
+                defaultConfig.copy(aiKit = "enterprise", outputDir = File(tempDir, "sub").absolutePath)
+            )
+            assertEquals("error", badKit.status)
+            assertTrue(badKit.message!!.contains("Invalid AI kit"))
         } finally {
             tempDir.deleteRecursively()
         }

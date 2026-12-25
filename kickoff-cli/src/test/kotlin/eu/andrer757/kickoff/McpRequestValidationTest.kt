@@ -73,11 +73,12 @@ class McpRequestValidationTest {
     }
 
     @Test
-    fun `tools list schema reflects targetSdk 37, codex, and entity migration flags`() {
+    fun `tools list schema reflects targetSdk 37, codex, aiKit, and entity migration flags`() {
         val raw = McpServer().handleMessage("""{"jsonrpc":"2.0","id":9,"method":"tools/list","params":{}}""")
         assertNotNull(raw)
         assertTrue(raw.contains("default: 37"))
         assertTrue(raw.contains("codex"))
+        assertTrue(raw.contains("aiKit"))
         assertTrue(raw.contains("noMigration"))
         assertTrue(raw.contains("\"force\""))
         assertTrue(raw.contains("API 37"))

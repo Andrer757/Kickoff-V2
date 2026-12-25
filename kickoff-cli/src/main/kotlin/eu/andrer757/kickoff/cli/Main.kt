@@ -32,7 +32,8 @@ class NewCommand : CliktCommand(name = "new") {
     private val type by option("--type", help = "Project archetype: app (Now-in-Android), sdk (Android SDK + Sample)").default("app")
     private val minSdk by option("--min-sdk", help = "Minimum SDK API level").int().default(ProjectConfig.DEFAULT_MIN_SDK)
     private val targetSdk by option("--target-sdk", help = "Target SDK API level").int().default(ProjectConfig.DEFAULT_TARGET_SDK)
-    private val ai by option("--ai", help = "Target AI environment: copilot, claude, cursor, codex, generic, antigravity, all, none (supports comma-separated)").default("all")
+    private val ai by option("--ai", help = "Target AI environment: copilot, claude, cursor, codex, generic, antigravity, all, none (supports comma-separated)").default("generic")
+    private val aiKit by option("--ai-kit", help = "AI kit profile: lean (compact AGENTS.md + core skills incl. store-release-build for apps + 2 agents, default) or full (16 agents, all skills, governance)").default(ProjectConfig.DEFAULT_AI_KIT)
     private val git by option("--git", help = "Initialize git repository").flag("--no-git", default = true)
     private val engram by option("--engram", help = "Opt in to Engram MCP memory (generates MCP configs; agents default to file-based state)").flag(default = false)
     private val json by option("--json", help = "Output result as structured JSON").flag(default = false)
@@ -67,7 +68,8 @@ class NewCommand : CliktCommand(name = "new") {
             templateDir = ProjectUtils.resolveTemplateDir(effectiveTemplate),
             minSdk = minSdk,
             targetSdk = targetSdk,
-            aiEnvironments = if (aiSet.isEmpty()) setOf("all") else aiSet,
+            aiEnvironments = if (aiSet.isEmpty()) setOf("generic") else aiSet,
+            aiKit = aiKit.lowercase(),
             projectType = type.lowercase(),
             gitInit = git,
             engram = engram
@@ -83,7 +85,7 @@ class NewCommand : CliktCommand(name = "new") {
                 echo(" Location: ${result.projectPath}")
                 echo(" Package:  ${result.packageName}")
                 echo(" Modules:  ${result.modules.joinToString(", ")}")
-                echo(" AI Suite: ${result.aiEnvironments.joinToString(", ")}")
+                echo(" AI Suite: ${result.aiEnvironments.joinToString(", ")} (${result.aiKit})")
                 echo("\nNext steps:")
                 echo("  cd ${result.projectPath}")
                 echo("  ./gradlew assembleDebug")
@@ -109,6 +111,8 @@ fun main(args: Array<String>) {
                 AddEntityCommand()
             ),
             ArchCheckCommand(),
+            InspectCommand(),
+            VerifyCommand(),
             DoctorCommand(),
             McpCommand()
         )

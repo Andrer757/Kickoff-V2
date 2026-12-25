@@ -8,7 +8,10 @@ Every project scaffolded by Kickoff can include a comprehensive **Multi-Agent AI
 
 Rather than duplicating agent instructions across four different IDE formats in git, Kickoff maintains a **Single Source of Truth** inside `templates/now-in-android/.agents/`.
 
-When `./kickoff new ... --ai <env>` runs, `AiKitSynthesizer` dynamically compiles the canonical markdown specifications into IDE-native formats:
+When `./kickoff new ... --ai <env> --ai-kit <lean|full>` runs, `AiKitSynthesizer` dynamically compiles the canonical markdown specifications into IDE-native formats.
+
+- **`lean` (default):** Generates a compact root `AGENTS.md`, 2 core agents (`AndroidProgrammer`, `AndroidTestReviewer`), and core skills (`android-arch-conventions-skill`, `android-arch-layers-skill`, `android-arch-build-skill`, `android-compose-ui-skill`, `android-testing-strategies-skill`, plus `store-release-build` for `--type app`). Skips `.github/governance`, `.github/backlog`, and `.github/policies` to minimize token footprint.
+- **`full`:** Synthesizes all 16 specialist agents, all atomic skills, and the file-based governance/backlog/policy suite.
 
 | AI Tool | Scaffolded Directory | Dynamic Synthesis Behavior |
 |---|---|---|
@@ -49,11 +52,13 @@ Register `kickoff` with command `path/to/kickoff` and argument `mcp`.
 
 | Tool Name | Parameters | Description |
 |---|---|---|
-| `kickoff_scaffold_project` | `name`, `packageName`, `outputDir`, `projectType`, `minSdk`, `targetSdk`, `ai`, `gitInit`, `engram` | Scaffolds a new Now-in-Android App (`app`) or Android SDK (`sdk`) project. |
-| `kickoff_add_feature` | `name`, `projectDir` | Scaffolds `:feature:<name>` with routes, ViewModel, screen, test, and wires NavHost and Gradle. |
+| `kickoff_scaffold_project` | `name`, `packageName`, `outputDir`, `projectType`, `minSdk`, `targetSdk`, `ai`, `aiKit`, `gitInit`, `engram` | Scaffolds a new Now-in-Android App (`app`) or Android SDK (`sdk`) project. |
+| `kickoff_add_feature` | `name`, `projectDir` | Scaffolds `:feature:<name>` with routes, ViewModel, screen, test, and wires NavDisplay and Gradle. |
 | `kickoff_add_module` | `name`, `type` (`core`, `library`, `compose`, `sdk`), `projectDir` | Scaffolds `:core:<name>` or `:sdk-<name>` with convention plugins, consumer rules, and tests. |
 | `kickoff_add_entity` | `name`, `fields`, `projectDir`, `force`, `noMigration` | Scaffolds domain model, Room entity, DAO, and offline-first repository. |
 | `kickoff_arch_check` | `projectDir` | Runs fast static Clean Architecture verification on module boundaries. |
+| `kickoff_inspect` | `projectDir` | Returns a compact JSON map of modules, deps, DB version, entities, Nav 3 routes, and catalog library keys. |
+| `kickoff_verify` | `projectDir`, `module`, `mode` (`quick`, `full`, `arch`) | Runs `arch-check` + targeted Gradle tasks and returns compact structured diagnostics. |
 | `kickoff_doctor` | `projectDir` | Runs environment diagnostics for JDK, Android SDK/API 37, and AI tools. |
 
 ---

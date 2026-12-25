@@ -84,3 +84,8 @@ atlassian-ide-plugin.xml
 # Local AI workspace input folder
 ai/
 *.zip
+
+# Local AI plugins and downloaded skills (keep kickoff-scaffold tracked)
+.agents/plugins/
+.agents/skills/*
+!.agents/skills/kickoff-scaffold/

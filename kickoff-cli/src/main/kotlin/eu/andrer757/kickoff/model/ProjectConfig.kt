@@ -10,7 +10,8 @@ data class ProjectConfig(
     val templateDir: String = "templates/now-in-android",
     val minSdk: Int = DEFAULT_MIN_SDK,
     val targetSdk: Int = DEFAULT_TARGET_SDK,
-    val aiEnvironments: Set<String> = setOf("all"),
+    val aiEnvironments: Set<String> = setOf("generic"),
+    val aiKit: String = DEFAULT_AI_KIT,
     val projectType: String = "app",
     val gitInit: Boolean = true,
     /** Opt-in Engram MCP memory. When false, agents keep pipeline state in git-tracked files. */
@@ -20,6 +21,7 @@ data class ProjectConfig(
         const val DEFAULT_MIN_SDK = 26
         const val TEMPLATE_COMPILE_SDK = 37
         const val DEFAULT_TARGET_SDK = TEMPLATE_COMPILE_SDK
+        const val DEFAULT_AI_KIT = "lean"
     }
 }
 
@@ -33,5 +35,6 @@ data class GenerationResult(
     val projectType: String? = "app",
     val modules: List<String> = emptyList(),
     val aiEnvironments: List<String> = emptyList(),
+    val aiKit: String = ProjectConfig.DEFAULT_AI_KIT,
     val entryPoints: Map<String, String> = emptyMap()
 )

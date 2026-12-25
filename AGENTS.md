@@ -17,5 +17,6 @@ Kickoff is a deterministic CLI project scaffolding tool and Gradle quality plugi
 - **CLI Executable**: `./kickoff new --name "<Name>" --package "<Package>" --output "<Dir>" [--json]`
 
 ## Project Skills
-The following domain skill pack is installed in `.agents/skills/`:
+The following domain skill packs and plugins are installed in `.agents/skills/` and `.agents/plugins/`:
 - `kickoff-scaffold`: Scaffolding commands, CLI parameters, and machine-readable output schemas for generating Android projects.
+- `android` (+ `android-cli-plugin`): Android architecture, Jetpack Compose, Gradle/AGP, testing, and Android CLI tooling for templates and quality verification.

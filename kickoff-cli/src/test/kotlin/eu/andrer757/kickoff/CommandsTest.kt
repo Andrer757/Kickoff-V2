@@ -3,6 +3,8 @@ package eu.andrer757.kickoff
 import com.github.ajalt.clikt.core.parse
 import eu.andrer757.kickoff.cli.ArchChecker
 import eu.andrer757.kickoff.cli.DoctorService
+import eu.andrer757.kickoff.cli.ProjectInspector
+import eu.andrer757.kickoff.cli.ProjectVerifier
 import eu.andrer757.kickoff.generator.ProjectGenerator
 import eu.andrer757.kickoff.model.ProjectConfig
 import java.io.File
@@ -373,5 +375,135 @@ class CommandsTest {
     fun `doctor checks Android API 37 platform`() {
         val report = DoctorService.diagnose(null) { "21.0.5" }
         assertTrue(report.items.any { it.name == "Android API 37 Platform" })
+    }
+
+    @Test
+    fun `project inspector maps app and sdk projects accurately`() {
+        val appDir = createTempDirectory("kickoff-inspect-app").toFile()
+        val sdkDir = createTempDirectory("kickoff-inspect-sdk").toFile()
+        try {
+            ProjectGenerator().generate(
+                ProjectConfig("Inspect App", "com.test.inspectapp", appDir.absolutePath, getTemplateDir().absolutePath, aiEnvironments = setOf("none"), gitInit = false)
+            )
+            eu.andrer757.kickoff.cli.AddFeatureCommand().parse(listOf("-n", "settings", "-d", appDir.absolutePath))
+            eu.andrer757.kickoff.cli.AddEntityCommand().parse(listOf("-n", "Note", "-f", "id:String,title:String", "-d", appDir.absolutePath))
+
+            val appMap = ProjectInspector.inspect(appDir)
+            assertEquals("success", appMap.status)
+            assertEquals("Inspect App", appMap.projectName)
+            assertEquals("app", appMap.projectType)
+            assertEquals("com.test.inspectapp", appMap.packageName)
+            assertEquals(2, appMap.databaseVersion)
+            assertTrue(appMap.modules.any { it.path == ":feature:settings" })
+            assertTrue(appMap.routes.contains("HomeRoute"))
+            assertTrue(appMap.routes.contains("SettingsRoute"))
+            assertTrue(appMap.catalogLibraries.contains("androidx-compose-material3"))
+
+            val userEntity = appMap.entities.firstOrNull { it.name == "User" }
+            assertNotNull(userEntity)
+            assertTrue(userEntity.hasDao)
+            assertTrue(userEntity.hasRepository)
+            assertTrue(userEntity.hasFake)
+
+            val noteEntity = appMap.entities.firstOrNull { it.name == "Note" }
+            assertNotNull(noteEntity)
+            assertTrue(noteEntity.hasDao)
+            assertTrue(noteEntity.hasRepository)
+            assertFalse(noteEntity.hasFake)
+            assertEquals(listOf("id:String", "title:String"), noteEntity.fields)
+
+            ProjectGenerator().generate(
+                ProjectConfig("Inspect SDK", "com.test.inspectsdk", sdkDir.absolutePath, getSdkTemplateDir().absolutePath, projectType = "sdk", aiEnvironments = setOf("none"), gitInit = false)
+            )
+            val sdkMap = ProjectInspector.inspect(sdkDir)
+            assertEquals("success", sdkMap.status)
+            assertEquals("sdk", sdkMap.projectType)
+            assertEquals("com.test.inspectsdk", sdkMap.packageName)
+            assertTrue(sdkMap.modules.any { it.path == ":sdk-core" })
+            assertTrue(sdkMap.entities.isEmpty())
+            assertTrue(sdkMap.routes.isEmpty())
+        } finally {
+            appDir.deleteRecursively()
+            sdkDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `project verifier parses gradle diagnostics and supports arch mode and fake runner`() {
+        val sampleOutput = """
+            > Task :feature:home:compileDebugKotlin FAILED
+            e: file:///tmp/app/feature/home/HomeScreen.kt:42:13 Unresolved reference: foo
+            e: /tmp/app/feature/home/Other.kt: (10, 5): Type mismatch
+
+            > Task :feature:home:detekt FAILED
+            /tmp/app/feature/home/HomeScreen.kt:15:1: Function too long [LongMethod]
+
+            > Task :feature:home:lintDebug FAILED
+            /tmp/app/app/src/main/AndroidManifest.xml:9: Error: Exported receiver requires permission [ExportedReceiver]
+
+            > Task :feature:home:testDebugUnitTest FAILED
+            HomeViewModelTest > loads users FAILED
+                org.opentest4j.AssertionFailedError: expected: <1> but was: <0>
+
+            > Task :feature:home:spotlessKotlinCheck FAILED
+            The following files had format violations:
+                src/main/kotlin/HomeScreen.kt
+            Run './gradlew spotlessApply' to fix these violations.
+        """.trimIndent()
+
+        val (failedTasks, diagnostics) = ProjectVerifier.parseGradleOutput(
+            output = sampleOutput,
+            projectRoot = File("/tmp/app"),
+            includeFallback = true,
+        )
+        assertTrue(":feature:home:compileDebugKotlin" in failedTasks)
+        assertTrue(":feature:home:detekt" in failedTasks)
+        assertTrue(":feature:home:spotlessKotlinCheck" in failedTasks)
+        assertTrue(diagnostics.any { it.tool == "kotlinc" && it.line == 42 })
+        assertTrue(diagnostics.any { it.tool == "kotlinc" && it.line == 10 })
+        assertTrue(diagnostics.any { it.tool == "detekt" && it.line == 15 })
+        assertTrue(diagnostics.any { it.tool == "lint" && it.line == 9 })
+        assertTrue(diagnostics.any { it.tool == "junit" && it.message.contains("loads users") })
+        assertTrue(diagnostics.any { it.tool == "spotless" && it.file == "src/main/kotlin/HomeScreen.kt" })
+
+        val fallbackOutput = """
+            * What went wrong:
+            Execution failed for task ':app:compileDebugKotlin'.
+            > Could not resolve dependency com.example:missing:1.0.0.
+            * Try:
+            > Run with --stacktrace option.
+        """.trimIndent()
+        val (_, fallbackDiags) = ProjectVerifier.parseGradleOutput(fallbackOutput, includeFallback = true)
+        assertTrue(fallbackDiags.any { it.tool == "gradle" && it.message.contains("missing:1.0.0") })
+
+        val tempDir = createTempDirectory("kickoff-verify-cmd").toFile()
+        try {
+            ProjectGenerator().generate(
+                ProjectConfig("Verify App", "com.test.verifyapp", tempDir.absolutePath, getTemplateDir().absolutePath, aiEnvironments = setOf("none"), gitInit = false)
+            )
+            val archOnly = ProjectVerifier.verify(tempDir, mode = "arch")
+            assertEquals("success", archOnly.status)
+            assertEquals(0, archOnly.exitCode)
+            assertTrue(archOnly.archCheckPassed)
+
+            var capturedCmd: List<String> = emptyList()
+            val quickFail = ProjectVerifier.verify(
+                projectRoot = tempDir,
+                module = ":feature:home",
+                mode = "quick",
+                runner = { _, cmd ->
+                    capturedCmd = cmd
+                    ProjectVerifier.CommandOutput(1, sampleOutput)
+                }
+            )
+            assertEquals("failure", quickFail.status)
+            assertTrue(":feature:home:testDebugUnitTest" in capturedCmd)
+            assertTrue(":feature:home:detekt" in capturedCmd)
+            assertTrue(":feature:home:spotlessCheck" in capturedCmd)
+            assertTrue("--continue" in capturedCmd)
+            assertTrue(quickFail.diagnostics.isNotEmpty())
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

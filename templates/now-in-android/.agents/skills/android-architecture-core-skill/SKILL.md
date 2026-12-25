@@ -30,7 +30,7 @@ Load only the atomic skills your role requires.
 
 | Module Group | Purpose |
 |--------------|---------|
-| `:app` | Main Android application entry point, `MainActivity`, top-level `NavHost` (Compose + Hilt) |
+| `:app` | Main Android application entry point, `MainActivity`, top-level `NavDisplay` (Navigation 3, Compose + Hilt) |
 | `:feature:*` | Self-contained feature screens, ViewModels, and UI state (e.g. `:feature:home`) |
 | `:core:*` | Shared foundation modules (`:core:model`, `:core:data`, `:core:database`, `:core:network`, `:core:datastore`, `:core:designsystem`, `:core:ui`, `:core:common`, `:core:connectivity`, `:core:permissions`, `:core:analytics`, `:core:testing`) |
 | `:sdk-*` | Redistributable Android SDK modules (`:sdk-core`, `:sdk-ui`, `:sdk-testing`, `:sample`) in SDK projects |

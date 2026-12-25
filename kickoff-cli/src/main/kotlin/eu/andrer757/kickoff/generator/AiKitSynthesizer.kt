@@ -1,15 +1,25 @@
 package eu.andrer757.kickoff.generator
 
+import eu.andrer757.kickoff.model.ProjectConfig
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 class AiKitSynthesizer {
 
-    fun synthesize(canonicalAgentsDir: File, targetDir: File, selectedAi: Set<String>, engram: Boolean = false) {
+    fun synthesize(
+        canonicalAgentsDir: File,
+        targetDir: File,
+        selectedAi: Set<String>,
+        engram: Boolean = false,
+        aiKit: String = ProjectConfig.DEFAULT_AI_KIT,
+        projectType: String = "app",
+    ) {
         if (selectedAi.contains("none") || !canonicalAgentsDir.exists()) {
             return
         }
+
+        val isLean = aiKit.lowercase() != "full"
 
         val agentsSrc = File(canonicalAgentsDir, "agents")
         val skillsSrc = File(canonicalAgentsDir, "skills")
@@ -24,7 +34,18 @@ class AiKitSynthesizer {
         val enableCodex = isAll || selectedAi.contains("codex")
         val enableGeneric = isAll || selectedAi.contains("generic") || selectedAi.contains("antigravity")
 
-        val agentFiles = if (agentsSrc.exists()) agentsSrc.listFiles { f -> f.extension == "md" }?.toList()?.sortedBy { it.name } ?: emptyList() else emptyList()
+        val allAgentFiles = if (agentsSrc.exists()) {
+            agentsSrc.listFiles { f -> f.extension == "md" }?.toList()?.sortedBy { it.name } ?: emptyList()
+        } else {
+            emptyList()
+        }
+        val agentFiles = if (isLean) {
+            allAgentFiles.filter { it.nameWithoutExtension in LEAN_AGENTS }.ifEmpty { allAgentFiles }
+        } else {
+            allAgentFiles
+        }
+
+        val skillDirsToCopy = resolveSkillDirs(skillsSrc, isLean, projectType)
 
         // 1. Generic / Antigravity / Codex (.agents/)
         if (enableGeneric || enableCursor || enableCodex) {
@@ -38,9 +59,7 @@ class AiKitSynthesizer {
                     Files.copy(file.toPath(), File(targetAgents, file.name).toPath(), StandardCopyOption.REPLACE_EXISTING)
                 }
             }
-            if (skillsSrc.exists()) {
-                skillsSrc.copyRecursively(targetSkills, overwrite = true)
-            }
+            copySkillDirs(skillDirsToCopy, targetSkills)
         }
 
         // 2. Claude Code (.claude/)
@@ -56,9 +75,7 @@ class AiKitSynthesizer {
                 File(claudeAgentsDir, file.name).writeText(synthesized, Charsets.UTF_8)
             }
 
-            if (skillsSrc.exists()) {
-                skillsSrc.copyRecursively(claudeSkillsDir, overwrite = true)
-            }
+            copySkillDirs(skillDirsToCopy, claudeSkillsDir)
 
             // Claude Code discovers .claude/agents and .claude/skills by convention, so no settings
             // are needed unless Engram is enabled. Then the project-scoped .mcp.json server is pre-approved.
@@ -89,9 +106,7 @@ class AiKitSynthesizer {
                 File(copilotAgentsDir, "$baseName.agent.md").writeText(synthesized, Charsets.UTF_8)
             }
 
-            if (skillsSrc.exists()) {
-                skillsSrc.copyRecursively(copilotSkillsDir, overwrite = true)
-            }
+            copySkillDirs(skillDirsToCopy, copilotSkillsDir)
 
             if (engram) {
                 writeIfAbsent(
@@ -111,15 +126,17 @@ class AiKitSynthesizer {
             }
         }
 
-        // Governance registry, backlog, and local policies are the default (file-based) pipeline state.
-        if (governanceSrc.exists()) {
-            governanceSrc.copyRecursively(File(targetDir, ".github/governance"), overwrite = true)
-        }
-        if (backlogSrc.exists()) {
-            backlogSrc.copyRecursively(File(targetDir, ".github/backlog"), overwrite = true)
-        }
-        if (policiesSrc.exists()) {
-            policiesSrc.copyRecursively(File(targetDir, ".github/policies"), overwrite = true)
+        // Full kit copies governance registry, backlog, and local policies (file-based pipeline state).
+        if (!isLean) {
+            if (governanceSrc.exists()) {
+                governanceSrc.copyRecursively(File(targetDir, ".github/governance"), overwrite = true)
+            }
+            if (backlogSrc.exists()) {
+                backlogSrc.copyRecursively(File(targetDir, ".github/backlog"), overwrite = true)
+            }
+            if (policiesSrc.exists()) {
+                policiesSrc.copyRecursively(File(targetDir, ".github/policies"), overwrite = true)
+            }
         }
 
         // 4. Cursor (.cursor/rules/)
@@ -138,10 +155,105 @@ class AiKitSynthesizer {
             }
         }
 
-        // 5. Codex (AGENTS.md + .agents/skills/)
-        if (enableCodex) {
+        // 5. AGENTS.md: compact lean guide for all lean targets; full agent table for Codex in full kit.
+        if (isLean) {
+            synthesizeLeanAgentsMd(
+                agentsMdFile = File(targetDir, "AGENTS.md"),
+                projectType = projectType,
+                skillNames = skillDirsToCopy.map { it.name }.sorted(),
+                skillsLocation = if (enableClaude && !enableGeneric && !enableCursor && !enableCodex) ".claude/skills/" else ".agents/skills/",
+                agentFiles = agentFiles,
+            )
+        } else if (enableCodex) {
             synthesizeCodexAgentsMd(File(targetDir, "AGENTS.md"), agentFiles)
         }
+    }
+
+    private fun resolveSkillDirs(skillsSrc: File, isLean: Boolean, projectType: String): List<File> {
+        if (!skillsSrc.exists()) return emptyList()
+        val allDirs = skillsSrc.listFiles { f -> f.isDirectory }?.toList()?.sortedBy { it.name } ?: emptyList()
+        if (!isLean) return allDirs
+        val allowlist = if (projectType == "sdk") {
+            LEAN_COMMON_SKILLS
+        } else {
+            LEAN_COMMON_SKILLS + "store-release-build"
+        }
+        return allDirs.filter { it.name in allowlist }.ifEmpty { allDirs }
+    }
+
+    private fun copySkillDirs(skillDirs: List<File>, targetSkillsDir: File) {
+        if (skillDirs.isEmpty()) return
+        targetSkillsDir.mkdirs()
+        skillDirs.forEach { dir ->
+            dir.copyRecursively(File(targetSkillsDir, dir.name), overwrite = true)
+        }
+    }
+
+    private fun synthesizeLeanAgentsMd(
+        agentsMdFile: File,
+        projectType: String,
+        skillNames: List<String>,
+        skillsLocation: String,
+        agentFiles: List<File>,
+    ) {
+        val archSummary = if (projectType == "sdk") {
+            """
+            - **Archetype:** Android SDK + Showcase Sample (`:sdk-core`, `:sdk-ui`, `:sdk-testing`, `:sample`)
+            - **Invariants:** `:sdk-core` uses `explicitApi()`, zero-Hilt public surface, and BCV (`apiCheck`). `:sdk-*` must never depend on `:sample`.
+            """.trimIndent()
+        } else {
+            """
+            - **Archetype:** Now-in-Android multi-module Compose app (Navigation 3 `NavDisplay` + `entryProvider`, Hilt, Room, Retrofit, Material 3)
+            - **Invariants:** `:core:model` has zero Android/Hilt/Room deps. `:feature:*` must never depend on other `:feature:*` or directly on `:core:database`/`:core:network`/`:core:datastore` (go through `:core:data`).
+            """.trimIndent()
+        }
+
+        val section = buildString {
+            appendLine(KICKOFF_BEGIN)
+            appendLine("## Kickoff Android Project Guide")
+            appendLine()
+            appendLine(archSummary)
+            appendLine("- **Toolchain:** JDK 21, Gradle 9.9.1, AGP 9.5.1, Kotlin 2.4.21, `compileSdk = 37`.")
+            appendLine()
+            appendLine("### Token-Saving Workflow")
+            appendLine("1. **Inspect first:** Run `kickoff inspect --json` (or MCP `kickoff_inspect`) before reading files to get modules, entities, routes, and catalog keys in one call.")
+            appendLine("2. **Generate, don't hand-write:** Use `kickoff add feature`, `kickoff add entity`, or `kickoff add module` (or MCP equivalents) for boilerplate.")
+            appendLine("3. **Check boundaries fast:** Run `kickoff arch-check` (`<100ms`, no Gradle daemon) after changing dependencies.")
+            appendLine("4. **Verify compactly:** Run `kickoff verify --mode quick --module <mod> --json` (or MCP `kickoff_verify`) instead of reading full Gradle logs.")
+            if (skillNames.isNotEmpty()) {
+                appendLine()
+                appendLine("### Skills (`$skillsLocation`)")
+                skillNames.forEach { appendLine("- `$it`") }
+            }
+            if (agentFiles.isNotEmpty()) {
+                appendLine()
+                appendLine("### Agents")
+                agentFiles.forEach { file ->
+                    val (fm, _) = parseFrontmatter(file.readText(Charsets.UTF_8))
+                    val name = fm["name"] ?: file.nameWithoutExtension
+                    val tier = resolveTier(fm)
+                    appendLine("- `$name` (`$tier`)")
+                }
+            }
+            append(KICKOFF_END)
+        }
+
+        mergeAgentsMdSection(agentsMdFile, section)
+    }
+
+    private fun mergeAgentsMdSection(agentsMdFile: File, section: String) {
+        val updated = if (agentsMdFile.exists()) {
+            val existing = agentsMdFile.readText(Charsets.UTF_8)
+            val markerRegex = Regex("${Regex.escape(KICKOFF_BEGIN)}[\\s\\S]*?${Regex.escape(KICKOFF_END)}")
+            if (markerRegex.containsMatchIn(existing)) {
+                markerRegex.replaceFirst(existing, Regex.escapeReplacement(section))
+            } else {
+                existing.trimEnd() + "\n\n" + section + "\n"
+            }
+        } else {
+            section + "\n"
+        }
+        agentsMdFile.writeText(updated, Charsets.UTF_8)
     }
 
     private fun mcpServersJson(): String =
@@ -194,18 +306,7 @@ class AiKitSynthesizer {
             append(endMarker)
         }
 
-        val updated = if (agentsMdFile.exists()) {
-            val existing = agentsMdFile.readText(Charsets.UTF_8)
-            val markerRegex = Regex("${Regex.escape(beginMarker)}[\\s\\S]*?${Regex.escape(endMarker)}")
-            if (markerRegex.containsMatchIn(existing)) {
-                markerRegex.replaceFirst(existing, Regex.escapeReplacement(section))
-            } else {
-                existing.trimEnd() + "\n\n" + section + "\n"
-            }
-        } else {
-            section + "\n"
-        }
-        agentsMdFile.writeText(updated, Charsets.UTF_8)
+        mergeAgentsMdSection(agentsMdFile, section)
     }
 
     private fun synthesizeClaudeAgent(content: String): String {
@@ -377,6 +478,16 @@ class AiKitSynthesizer {
     }
 
     private companion object {
+        const val KICKOFF_BEGIN = "<!-- KICKOFF:BEGIN -->"
+        const val KICKOFF_END = "<!-- KICKOFF:END -->"
+        val LEAN_AGENTS = setOf("AndroidProgrammer", "AndroidTestReviewer")
+        val LEAN_COMMON_SKILLS = setOf(
+            "android-arch-conventions-skill",
+            "android-arch-layers-skill",
+            "android-arch-build-skill",
+            "android-compose-ui-skill",
+            "android-testing-strategies-skill",
+        )
         val topLevelKeyRegex = Regex("^([A-Za-z0-9_-]+):(?:\\s+(.*))?$")
         val blockScalarRegex = Regex("^[|>][+-]?[1-9]?[+-]?$")
     }

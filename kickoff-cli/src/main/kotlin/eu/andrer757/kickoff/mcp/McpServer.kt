@@ -22,7 +22,9 @@ import eu.andrer757.kickoff.cli.AddFeatureCommand
 import eu.andrer757.kickoff.cli.AddModuleCommand
 import eu.andrer757.kickoff.cli.ArchChecker
 import eu.andrer757.kickoff.cli.DoctorService
+import eu.andrer757.kickoff.cli.ProjectInspector
 import eu.andrer757.kickoff.cli.ProjectUtils
+import eu.andrer757.kickoff.cli.ProjectVerifier
 import eu.andrer757.kickoff.generator.ProjectGenerator
 import eu.andrer757.kickoff.model.ProjectConfig
 import java.io.BufferedReader
@@ -54,7 +56,8 @@ class McpServer {
                     "projectType" to mapOf("type" to "string", "enum" to listOf("app", "sdk"), "description" to "Project archetype: 'app' or 'sdk' (default: app)"),
                     "minSdk" to mapOf("type" to "integer", "description" to "Minimum SDK version (default: ${ProjectConfig.DEFAULT_MIN_SDK})"),
                     "targetSdk" to mapOf("type" to "integer", "description" to "Target SDK version (default: ${ProjectConfig.DEFAULT_TARGET_SDK})"),
-                    "ai" to mapOf("type" to "string", "description" to "Target AI: copilot, claude, cursor, codex, generic, antigravity, all, none (default: all)"),
+                    "ai" to mapOf("type" to "string", "description" to "Target AI: copilot, claude, cursor, codex, generic, antigravity, all, none (default: generic)"),
+                    "aiKit" to mapOf("type" to "string", "enum" to listOf("lean", "full"), "description" to "AI kit profile: 'lean' (compact AGENTS.md + core skills/agents, default) or 'full' (16 agents, 25 skills, governance)"),
                     "gitInit" to mapOf("type" to "boolean", "description" to "Whether to initialize a git repo (default: true)"),
                     "engram" to mapOf("type" to "boolean", "description" to "Opt in to Engram MCP memory: generates MCP client configs for the selected AI tools (default: false)")
                 ),
@@ -63,7 +66,7 @@ class McpServer {
         ),
         ToolDefinition(
             name = "kickoff_add_feature",
-            description = "Scaffolds a new Clean Architecture feature module (:feature:<name>) and auto-wires settings.gradle.kts, app/build.gradle.kts, and MainActivity NavHost.",
+            description = "Scaffolds a new Clean Architecture feature module (:feature:<name>) and auto-wires settings.gradle.kts, app/build.gradle.kts, and MainActivity NavDisplay.",
             inputSchema = buildSchema(
                 properties = mapOf(
                     "name" to mapOf("type" to "string", "description" to "Feature name (e.g. 'settings', 'profile')"),
@@ -104,6 +107,28 @@ class McpServer {
             inputSchema = buildSchema(
                 properties = mapOf(
                     "projectDir" to mapOf("type" to "string", "description" to "Kickoff project root directory")
+                ),
+                required = emptyList()
+            )
+        ),
+        ToolDefinition(
+            name = "kickoff_inspect",
+            description = "Returns a compact JSON project map (modules, internal deps, Room DB version, entities, Nav3 routes, catalog library keys) so agents avoid reading many files.",
+            inputSchema = buildSchema(
+                properties = mapOf(
+                    "projectDir" to mapOf("type" to "string", "description" to "Kickoff project root directory")
+                ),
+                required = emptyList()
+            )
+        ),
+        ToolDefinition(
+            name = "kickoff_verify",
+            description = "Runs arch-check and optional Gradle verification, returning compact structured diagnostics (failed tasks, kotlinc/detekt/spotless/lint/junit errors) instead of raw logs.",
+            inputSchema = buildSchema(
+                properties = mapOf(
+                    "projectDir" to mapOf("type" to "string", "description" to "Kickoff project root directory"),
+                    "module" to mapOf("type" to "string", "description" to "Optional Gradle module path (e.g. ':feature:home')"),
+                    "mode" to mapOf("type" to "string", "enum" to listOf("quick", "full", "arch"), "description" to "Verification mode: 'quick' (default), 'full', or 'arch'")
                 ),
                 required = emptyList()
             )
@@ -232,8 +257,9 @@ class McpServer {
                     val projType = (stringArg(args, "projectType") ?: "app").trim().lowercase()
                     val minSdk = intArg(args, "minSdk", ProjectConfig.DEFAULT_MIN_SDK)
                     val targetSdk = intArg(args, "targetSdk", ProjectConfig.DEFAULT_TARGET_SDK)
-                    val aiRaw = stringArg(args, "ai") ?: "all"
+                    val aiRaw = stringArg(args, "ai") ?: "generic"
                     val aiSet = aiRaw.lowercase().split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                    val aiKit = (stringArg(args, "aiKit") ?: ProjectConfig.DEFAULT_AI_KIT).trim().lowercase()
                     val gitInit = booleanArg(args, "gitInit", true)
                     val engram = booleanArg(args, "engram", false)
 
@@ -247,7 +273,8 @@ class McpServer {
                         templateDir = templateDir,
                         minSdk = minSdk,
                         targetSdk = targetSdk,
-                        aiEnvironments = if (aiSet.isEmpty()) setOf("all") else aiSet,
+                        aiEnvironments = if (aiSet.isEmpty()) setOf("generic") else aiSet,
+                        aiKit = aiKit,
                         projectType = projType,
                         gitInit = gitInit,
                         engram = engram
@@ -293,6 +320,22 @@ class McpServer {
                     val root = if (pDir.isNotBlank()) File(pDir) else ProjectUtils.findProjectRoot()
                         ?: return ToolCallResult(listOf(ToolContent(text = "Project root not found")), isError = true)
                     val result = ArchChecker.check(root)
+                    ToolCallResult(listOf(ToolContent(text = json.encodeToString(result))), isError = result.status != "success")
+                }
+                "kickoff_inspect" -> {
+                    val pDir = stringArg(args, "projectDir") ?: ""
+                    val root = if (pDir.isNotBlank()) File(pDir) else ProjectUtils.findProjectRoot()
+                        ?: return ToolCallResult(listOf(ToolContent(text = "Project root not found")), isError = true)
+                    val result = ProjectInspector.inspect(root)
+                    ToolCallResult(listOf(ToolContent(text = json.encodeToString(result))), isError = result.status != "success")
+                }
+                "kickoff_verify" -> {
+                    val pDir = stringArg(args, "projectDir") ?: ""
+                    val module = stringArg(args, "module")
+                    val mode = (stringArg(args, "mode") ?: "quick").trim().lowercase()
+                    val root = if (pDir.isNotBlank()) File(pDir) else ProjectUtils.findProjectRoot()
+                        ?: return ToolCallResult(listOf(ToolContent(text = "Project root not found")), isError = true)
+                    val result = ProjectVerifier.verify(projectRoot = root, module = module, mode = mode)
                     ToolCallResult(listOf(ToolContent(text = json.encodeToString(result))), isError = result.status != "success")
                 }
                 "kickoff_doctor" -> {

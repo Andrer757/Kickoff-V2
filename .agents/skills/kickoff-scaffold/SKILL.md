@@ -10,7 +10,9 @@ Kickoff generates complete, production-grade Android projects based on Google's 
 ## When to Use
 - Starting any new Android application (`--type app`) from scratch.
 - Bootstrapping a redistributable multi-module Android SDK (`--type sdk`) with a companion showcase sample app.
-- Adding new feature modules with auto-wired NavHost and Gradle dependencies (`kickoff add feature`).
+- Adding new feature modules with auto-wired NavDisplay (`entryProvider`) and Gradle dependencies (`kickoff add feature`).
+- Inspecting an existing project into a compact JSON map (`kickoff inspect --json`).
+- Running targeted verification with compact structured diagnostics (`kickoff verify --json`).
 - Adding core capability or SDK modules (`kickoff add module`).
 - Scaffolding Room entities, DAOs, domain models, and offline-first repositories (`kickoff add entity`).
 - Running sub-100ms static Clean Architecture checks (`kickoff arch-check`).
@@ -64,12 +66,22 @@ Run the CLI tool from the `Kickoff-V2` root or directly via `kickoff`:
 ./kickoff arch-check -d "~/projects/fitness-tracker"
 ```
 
-### 7. Environment & Toolchain Diagnostics
+### 7. Compact Project Inspection (Token-Saving Map)
+```bash
+./kickoff inspect -d "~/projects/fitness-tracker" --json
+```
+
+### 8. Compact Verification Diagnostics
+```bash
+./kickoff verify --mode quick --module :feature:home -d "~/projects/fitness-tracker" --json
+```
+
+### 9. Environment & Toolchain Diagnostics
 ```bash
 ./kickoff doctor [--json]
 ```
 
-### 8. Native MCP Server
+### 10. Native MCP Server
 ```bash
 ./kickoff mcp
 ```
@@ -84,8 +96,9 @@ Run the CLI tool from the `Kickoff-V2` root or directly via `kickoff`:
 - `-t, --template` (Optional): Custom template path.
 - `--min-sdk` (Optional): Minimum SDK API level (Default: `26`).
 - `--target-sdk` (Optional): Target SDK API level (Default: `37`).
-- `--ai` (Optional): Target AI environment to install (Default: `all`):
+- `--ai` (Optional): Target AI environment to install (Default: `generic`):
   - `copilot`, `claude`, `cursor`, `codex`, `generic`, `antigravity`, `all`, `none`.
+- `--ai-kit` (Optional): AI kit profile: `lean` (compact `AGENTS.md` + core skills incl. `store-release-build` for apps + 2 agents, default) or `full` (16 agents, all skills, governance).
 - `--git / --no-git` (Optional): Automatically initialize git repository with initial commit (Default: `true`).
 - `--engram` (Optional): Opt in to Engram MCP memory configs (Default: `false`).
 - `--json` (Recommended for AI): Prints machine-readable JSON status and metadata.

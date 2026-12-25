@@ -68,7 +68,7 @@ Before coding, produce a concise checklist:
 - [ ] Data / Storage (`:core:database`, `:core:network`, `:core:data`): entities, DAOs, repositories, Hilt bindings
 - [ ] Testing doubles (`:core:testing`): Fake repositories for unit tests
 - [ ] Feature / Presentation (`:feature:<name>`): ViewModel + UiState + Compose Route/Screen
-- [ ] Navigation wiring (`:app`): NavHost route registration
+- [ ] Navigation wiring (`:app`): NavDisplay `entryProvider` route registration
 - [ ] Unit tests: ViewModel + Repository tests using JUnit 5, runTest, and Turbine
 ```
 

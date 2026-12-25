@@ -4,7 +4,11 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import eu.andrer757.kickoff.generator.ProjectGenerator
 import eu.andrer757.kickoff.mcp.McpServer
+import eu.andrer757.kickoff.model.ProjectConfig
+import java.io.File
+import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -62,7 +66,7 @@ class McpServerTest {
     }
 
     @Test
-    fun `tools list returns 6 registered tools`() {
+    fun `tools list returns 8 registered tools`() {
         val server = McpServer()
         val request = """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}"""
         val rawResponse = server.handleMessage(request)
@@ -73,7 +77,35 @@ class McpServerTest {
         assertTrue(rawResponse.contains("kickoff_add_module"))
         assertTrue(rawResponse.contains("kickoff_add_entity"))
         assertTrue(rawResponse.contains("kickoff_arch_check"))
+        assertTrue(rawResponse.contains("kickoff_inspect"))
+        assertTrue(rawResponse.contains("kickoff_verify"))
         assertTrue(rawResponse.contains("kickoff_doctor"))
+    }
+
+    @Test
+    fun `tools call inspect and verify arch work on scaffolded project`() {
+        val tempDir = createTempDirectory("kickoff-mcp-inspect").toFile()
+        try {
+            val templateDir = File("../templates/now-in-android").let {
+                if (it.exists()) it else File("templates/now-in-android")
+            }
+            ProjectGenerator().generate(
+                ProjectConfig("MCP App", "com.test.mcpapp", tempDir.absolutePath, templateDir.absolutePath, aiEnvironments = setOf("none"), gitInit = false)
+            )
+            val server = McpServer()
+            val inspectReq = """{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"kickoff_inspect","arguments":{"projectDir":"${tempDir.absolutePath.replace("\\", "\\\\")}"}}}"""
+            val inspectResp = server.handleMessage(inspectReq)
+            assertNotNull(inspectResp)
+            assertTrue(inspectResp.contains("com.test.mcpapp"))
+            assertTrue(inspectResp.contains("HomeRoute"))
+
+            val verifyReq = """{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"kickoff_verify","arguments":{"projectDir":"${tempDir.absolutePath.replace("\\", "\\\\")}","mode":"arch"}}}"""
+            val verifyResp = server.handleMessage(verifyReq)
+            assertNotNull(verifyResp)
+            assertTrue(verifyResp.contains("Architecture check passed"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 
     @Test
